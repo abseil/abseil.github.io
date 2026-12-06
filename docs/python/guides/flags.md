@@ -95,7 +95,7 @@ flags have other arguments, which are described with the flag.
 
 Some flags have special meanings:
 
-*   `--help`: prints a list of all key flags (see below).
+*   `--help`: prints the main module's [key flags](#key-flags).
 *   `--helpshort`: alias for `--help`.
 *   `--helpfull`: prints a list of all the flags in a human-readable fashion.
 *   `--helpxml`: prints a list of all flags, in XML format. *Do not* parse the
@@ -106,6 +106,59 @@ Some flags have special meanings:
     boolean flags, you should use `--undefok=boolflag`, and `--boolflag` and
     `--noboolflag` will be accepted. Do not use `--undefok=noboolflag`.
 *   `--`: as in getopt(). This terminates flag-processing.
+
+## Key Flags
+
+Key flags select which flags appear in a module's short help. By default, flags
+defined in a module are key to that module. `--help` and `--helpshort` show the
+main module's key flags; `--helpfull` shows all registered flags, including those
+defined by imported modules. A flag does not need to be key to be accepted on the
+command line.
+
+To include a flag from another module in short help, import the module that
+defines it, then call `flags.declare_key_flag()` from the main module. For
+example, put these two files in the same directory:
+
+```python
+# connection.py
+from absl import flags
+
+flags.DEFINE_string('server', 'localhost', 'Server to connect to.')
+flags.DEFINE_integer('port', 8080, 'Server port.')
+```
+
+```python
+# client.py
+from absl import app
+from absl import flags
+import connection
+
+flags.declare_key_flag('server')
+
+
+def main(argv):
+  del argv
+  print(f'Connecting to {flags.FLAGS.server}:{flags.FLAGS.port}')
+
+
+if __name__ == '__main__':
+  app.run(main)
+```
+
+`python client.py --helpshort` includes `--server` but not `--port`.
+`python client.py --helpfull` includes both. You can still pass `--port=9000`
+when running the application.
+
+To include all of `connection`'s key flags instead, replace the declaration with
+`flags.adopt_module_key_flags(connection)`. Pass the imported module object, not
+its name as a string. These declarations add key flags to the **calling module**;
+they do not change which flags are key to every module that imports it.
+
+In particular, a generated console-script entry point can run an imported
+function through a separate `__main__` wrapper. Declaring key flags in the
+function's module does not make them key to that wrapper, so its short help may
+omit them. `--helpfull` still lists the registered flags. The example above runs
+`client.py` directly as the main module.
 
 ## Implementation
 
